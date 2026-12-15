@@ -1,0 +1,328 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<title>Vigenère Cipher: Enkripsi dan Dekripsi Pesan</title>
+<meta name="claude:search" content="Aplikasi web untuk mengenkripsi dan mendekripsi pesan teks dengan Vigenère Cipher. Pengguna memasukkan pesan dan kata kunci, lalu melihat tabel langkah per huruf dan tabel Vigenère (tabula recta) yang menyorot hitungan. Tampilan terang atau gelap. Mirip alat belajar kriptografi klasik, cipher polialfabetik.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,600;12..96,800&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#e8eeea;--panel:#f6f9f7;--ink:#10302e;--muted:#506b68;--line:#c3d1cc;
+  --accent:#0f6b63;--accent-ink:#ffffff;--plain:#b4650a;--cipher:#a3306b;
+  --hl-row:#d3e6df;--hl-key:#f1d9a6;--hl-hit:#a3306b;--hit-ink:#fff;--err:#a02020;
+  box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);
+  --sans:"Bricolage Grotesque",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --mono:"JetBrains Mono",ui-monospace,Menlo,Consolas,monospace;
+  color-scheme:light;
+}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]){
+    --bg:#0c1c1b;--panel:#122827;--ink:#e3efec;--muted:#93b0ab;--line:#26433f;
+    --accent:#4fc2b4;--accent-ink:#06201d;--plain:#f0a74a;--cipher:#ef86b9;
+    --hl-row:#183a37;--hl-key:#4b3a14;--hl-hit:#ef86b9;--hit-ink:#2a0818;--err:#ff8a8a;color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#0c1c1b;--panel:#122827;--ink:#e3efec;--muted:#93b0ab;--line:#26433f;
+  --accent:#4fc2b4;--accent-ink:#06201d;--plain:#f0a74a;--cipher:#ef86b9;
+  --hl-row:#183a37;--hl-key:#4b3a14;--hl-hit:#ef86b9;--hit-ink:#2a0818;--err:#ff8a8a;color-scheme:dark;
+}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--sans);font-size:17px;line-height:1.55}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);background:var(--bg);z-index:10}
+main{max-width:960px;margin:0 auto;padding:28px 18px 64px}
+header{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;margin-bottom:26px}
+h1{font-size:clamp(2.2rem,7vw,3.8rem);line-height:1;margin:0 0 10px;font-weight:800;letter-spacing:-.02em}
+h2{font-size:1.3rem;margin:0 0 10px;font-weight:600}
+.lede{max-width:56ch;margin:0;color:var(--muted)}
+.theme{border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:999px;padding:8px 14px;font:inherit;font-size:.9rem;cursor:pointer}
+section{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:22px;margin-top:20px}
+.modes{display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden;margin-bottom:16px}
+.modes button{border:0;background:transparent;color:var(--ink);font:inherit;font-weight:600;padding:10px 22px;cursor:pointer}
+.modes button[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink)}
+label{display:block;font-weight:600;margin:12px 0 6px}
+textarea,input[type=text]{width:100%;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);padding:11px 13px;font-family:var(--mono);font-size:1rem}
+textarea{min-height:92px;resize:vertical}
+.row{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px}
+button.btn{border:1px solid var(--accent);background:var(--accent);color:var(--accent-ink);font:inherit;font-weight:600;padding:11px 20px;border-radius:10px;cursor:pointer}
+button.ghost{background:transparent;color:var(--ink);border-color:var(--line)}
+:focus-visible{outline:3px solid var(--plain);outline-offset:2px}
+.err{color:var(--err);font-weight:600;margin:12px 0 0;min-height:1.4em}
+.out{font-family:var(--mono);font-size:1.35rem;letter-spacing:.06em;word-break:break-all;padding:14px;border-radius:10px;background:var(--bg);border:1px dashed var(--line);min-height:58px}
+.out b{font-weight:700;color:var(--cipher)}
+.hint{color:var(--muted);font-size:.92rem;margin:8px 0 0}
+.scroll{overflow-x:auto;max-width:100%}
+.tabula{display:grid;grid-template-columns:repeat(27,1fr);min-width:640px;font-family:var(--mono);font-size:.78rem;text-align:center}
+.tabula div{padding:3px 0;border-radius:3px;color:var(--muted)}
+.tabula .h{font-weight:700;color:var(--ink)}
+.tabula .row-hl{background:var(--hl-row);color:var(--ink)}
+.tabula .col-hl{background:var(--hl-key);color:var(--ink)}
+.tabula .hit{background:var(--hl-hit);color:var(--hit-ink);font-weight:700}
+.tabula .h.on{background:var(--ink);color:var(--bg)}
+.stepper{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:14px}
+.stepper input[type=range]{flex:1;min-width:140px;accent-color:var(--accent)}
+.legend{display:flex;gap:16px;flex-wrap:wrap;font-size:.9rem;color:var(--muted);margin-top:12px}
+.sw{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+table{border-collapse:collapse;width:100%;min-width:560px;font-family:var(--mono);font-size:.92rem}
+th,td{border-bottom:1px solid var(--line);padding:7px 10px;text-align:center}
+th{font-family:var(--sans);font-weight:600;color:var(--muted)}
+tbody tr{cursor:pointer}
+tbody tr.sel{background:var(--hl-row)}
+td.p{color:var(--plain);font-weight:700}td.c{color:var(--cipher);font-weight:700}
+ul.tests{list-style:none;padding:0;margin:0;font-family:var(--mono);font-size:.9rem}
+ul.tests li{padding:6px 0;border-bottom:1px solid var(--line)}
+.ok{color:var(--accent);font-weight:700}.bad{color:var(--err);font-weight:700}
+.warn{border-left:4px solid var(--plain);padding-left:14px;color:var(--muted)}
+footer{margin-top:28px;color:var(--muted);font-size:.9rem}
+@media (max-width:520px){section{padding:16px}.out{font-size:1.1rem}}
+</style>
+</head>
+<body>
+<main>
+<header>
+  <div>
+    <h1>Vigenère Cipher</h1>
+    <p class="lede">Sandikan pesan teks dengan kata kunci, lalu lihat tiap huruf dihitung langkah demi langkah di tabel Vigenère.</p>
+  </div>
+  <button class="theme" id="theme" type="button" aria-label="Ganti tema terang atau gelap">Ganti tema</button>
+</header>
+
+<section aria-labelledby="t-tool">
+  <h2 id="t-tool">Alat enkripsi dan dekripsi</h2>
+  <div class="modes" role="group" aria-label="Mode">
+    <button type="button" id="m-enc" aria-pressed="true">Enkripsi</button>
+    <button type="button" id="m-dec" aria-pressed="false">Dekripsi</button>
+  </div>
+  <label for="msg" id="msg-l">Pesan asli (plaintext)</label>
+  <textarea id="msg" spellcheck="false" placeholder="Contoh: RAHASIA"></textarea>
+  <label for="key">Kata kunci</label>
+  <input type="text" id="key" spellcheck="false" autocomplete="off" placeholder="Contoh: KUNCIXX">
+  <p class="hint">Hanya huruf A–Z yang dihitung. Spasi dan tanda baca tetap di tempatnya. Kunci diulang otomatis sampai sepanjang pesan.</p>
+  <div class="row">
+    <button type="button" class="btn" id="go">Enkripsi</button>
+    <button type="button" class="btn ghost" id="sample">Muat contoh dari proposal</button>
+    <button type="button" class="btn ghost" id="clear">Kosongkan</button>
+  </div>
+  <p class="err" id="err" role="alert"></p>
+  <label id="out-l">Hasil ciphertext</label>
+  <div class="out" id="out" aria-live="polite">Hasil muncul di sini.</div>
+  <div class="row">
+    <button type="button" class="btn ghost" id="copy">Salin hasil</button>
+    <button type="button" class="btn ghost" id="swap">Pakai hasil untuk mode sebaliknya</button>
+  </div>
+</section>
+
+<section aria-labelledby="t-tab">
+  <h2 id="t-tab">Tabel Vigenère (tabula recta)</h2>
+  <p class="hint" style="margin-top:0">Baris = huruf kunci, kolom = huruf pesan asli, titik temu = huruf ciphertext. Geser langkah untuk melihat satu huruf per satu.</p>
+  <div class="stepper">
+    <button type="button" class="btn ghost" id="play">Putar</button>
+    <input type="range" id="slider" min="1" max="1" value="1" aria-label="Langkah huruf" disabled>
+    <span id="stepinfo" class="hint" style="margin:0">Belum ada langkah.</span>
+  </div>
+  <div class="scroll"><div class="tabula" id="tabula" aria-label="Tabel Vigenère 26 kali 26"></div></div>
+  <div class="legend">
+    <span><i class="sw" style="background:var(--hl-row)"></i>Baris kunci</span>
+    <span><i class="sw" style="background:var(--hl-key)"></i>Kolom pesan asli</span>
+    <span><i class="sw" style="background:var(--hl-hit)"></i>Ciphertext</span>
+  </div>
+</section>
+
+<section aria-labelledby="t-steps">
+  <h2 id="t-steps">Simulasi per huruf</h2>
+  <div class="scroll">
+    <table>
+      <thead><tr><th>Pos</th><th id="th-in">Plaintext</th><th>P/C</th><th>Kunci</th><th>K</th><th>Hitungan</th><th id="th-out">Ciphertext</th></tr></thead>
+      <tbody id="steps"><tr><td colspan="7">Jalankan enkripsi atau dekripsi untuk melihat langkahnya.</td></tr></tbody>
+    </table>
+  </div>
+  <p class="hint">Rumus enkripsi: C = (P + K) mod 26. Rumus dekripsi: P = (C − K + 26) mod 26. Nilai huruf: A=0 sampai Z=25.</p>
+</section>
+
+<section aria-labelledby="t-test">
+  <h2 id="t-test">Uji otomatis</h2>
+  <p class="hint" style="margin-top:0">Dijalankan saat halaman dibuka, sesuai rencana pengujian di proposal.</p>
+  <ul class="tests" id="tests"></ul>
+</section>
+
+<section aria-labelledby="t-lim">
+  <h2 id="t-lim">Batasan</h2>
+  <p class="warn">Vigenère Cipher adalah algoritma klasik untuk belajar. Pola kunci yang berulang bisa dipecahkan dengan analisis frekuensi dan uji Kasiski, jadi jangan dipakai untuk melindungi data penting. Untuk keamanan nyata, gunakan enkripsi modern seperti AES.</p>
+</section>
+<footer>Proposal UTS Kriptografi, Teknik Informatika, Universitas Pelita Bangsa. Disusun oleh Sherly Putri Salsabillah.</footer>
+</main>
+
+<script>
+(function(){
+  var $=function(id){return document.getElementById(id)};
+  var mode='enc',steps=[],ran=false,timer=null;
+  var L=function(n){return String.fromCharCode(65+n)};
+
+  function cleanKey(k){return k.toUpperCase().replace(/[^A-Z]/g,'')}
+
+  function vigenere(text,key,m){
+    var k=cleanKey(key),out='',st=[],ki=0,up=text.toUpperCase();
+    for(var i=0;i<up.length;i++){
+      var ch=up[i];
+      if(ch>='A'&&ch<='Z'){
+        var x=ch.charCodeAt(0)-65,kv=k.charCodeAt(ki%k.length)-65;
+        var y=m==='enc'?(x+kv)%26:(x-kv+26)%26;
+        st.push({x:x,k:kv,y:y,pos:ki+1});
+        out+=L(y);ki++;
+      }else out+=ch;
+    }
+    return {out:out,steps:st};
+  }
+
+  /* Tabula recta */
+  var tab=$('tabula'),cells=[],heads=[];
+  (function build(){
+    var f=document.createDocumentFragment(),d=document.createElement('div');
+    f.appendChild(d);
+    for(var c=0;c<26;c++){var h=document.createElement('div');h.className='h';h.textContent=L(c);heads.push(h);f.appendChild(h)}
+    for(var r=0;r<26;r++){
+      var rh=document.createElement('div');rh.className='h';rh.textContent=L(r);f.appendChild(rh);
+      heads.push(rh);
+      for(var c2=0;c2<26;c2++){var e=document.createElement('div');e.textContent=L((r+c2)%26);cells.push(e);f.appendChild(e)}
+    }
+    tab.appendChild(f);
+  })();
+
+  function clearTab(){
+    cells.forEach(function(e){e.className=''});
+    heads.forEach(function(e){e.classList.remove('on')});
+  }
+  function showStep(i){
+    clearTab();
+    $('steps').querySelectorAll('tr').forEach(function(tr,j){tr.classList.toggle('sel',j===i)});
+    if(!steps.length)return;
+    var s=steps[i];
+    for(var c=0;c<26;c++)cells[s.k*26+c].classList.add('row-hl');
+    for(var r=0;r<26;r++)cells[r*26+s.x_p].classList.add('col-hl');
+    cells[s.k*26+s.x_p].className='hit';
+    heads[s.x_p].classList.add('on');
+    heads[26+s.k].classList.add('on');
+    $('slider').value=i+1;
+    $('stepinfo').textContent='Langkah '+(i+1)+' dari '+steps.length+': pesan '+L(s.x_p)+', kunci '+L(s.k)+', ciphertext '+L(s.c_val);
+  }
+
+  function render(){
+    var msg=$('msg').value,key=$('key').value,err=$('err');
+    err.textContent='';
+    if(!msg.trim()){err.textContent=(mode==='enc'?'Pesan':'Ciphertext')+' masih kosong. Ketik teks yang mau diproses.';return}
+    if(!cleanKey(key)){err.textContent='Kata kunci harus berisi minimal satu huruf A–Z.';return}
+    var r=vigenere(msg,key,mode);
+    if(!r.steps.length){err.textContent='Teks tidak punya huruf A–Z untuk dihitung.';return}
+    ran=true;stopPlay();
+    /* normalise: x_p = plaintext value, c_val = ciphertext value */
+    steps=r.steps.map(function(s){
+      return mode==='enc'?{x_p:s.x,k:s.k,c_val:s.y,pos:s.pos,a:s.x,b:s.y}:{x_p:s.y,k:s.k,c_val:s.x,pos:s.pos,a:s.x,b:s.y};
+    });
+    var html='';
+    r.out.split('').forEach(function(ch){
+      html+=/[A-Z]/.test(ch)?'<b>'+ch+'</b>':ch.replace(/&/g,'&amp;').replace(/</g,'&lt;');
+    });
+    $('out').innerHTML=html;
+    var tb='';
+    steps.forEach(function(s,i){
+      var calc=mode==='enc'?'('+s.a+' + '+s.k+') mod 26 = '+s.b:'('+s.a+' − '+s.k+' + 26) mod 26 = '+s.b;
+      tb+='<tr data-i="'+i+'"><td>'+s.pos+'</td><td class="'+(mode==='enc'?'p':'c')+'">'+L(s.a)+'</td><td>'+s.a+'</td><td>'+L(s.k)+'</td><td>'+s.k+'</td><td>'+calc+'</td><td class="'+(mode==='enc'?'c':'p')+'">'+L(s.b)+'</td></tr>';
+    });
+    $('steps').innerHTML=tb;
+    var sl=$('slider');sl.disabled=false;sl.max=steps.length;sl.value=1;
+    showStep(0);
+  }
+
+  function setMode(m){
+    mode=m;
+    $('m-enc').setAttribute('aria-pressed',m==='enc');
+    $('m-dec').setAttribute('aria-pressed',m==='dec');
+    var e=m==='enc';
+    $('go').textContent=e?'Enkripsi':'Dekripsi';
+    $('msg-l').textContent=e?'Pesan asli (plaintext)':'Ciphertext';
+    $('out-l').textContent=e?'Hasil ciphertext':'Hasil plaintext';
+    $('th-in').textContent=e?'Plaintext':'Ciphertext';
+    $('th-out').textContent=e?'Ciphertext':'Plaintext';
+    $('msg').placeholder=e?'Contoh: RAHASIA':'Contoh: BUUCAFX';
+    $('err').textContent='';
+    if(ran)render();
+  }
+
+  $('m-enc').onclick=function(){setMode('enc')};
+  $('m-dec').onclick=function(){setMode('dec')};
+  $('go').onclick=render;
+  $('msg').oninput=$('key').oninput=function(){if(ran)render()};
+  $('sample').onclick=function(){
+    $('msg').value=mode==='enc'?'RAHASIA':'BUUCAFX';$('key').value='KUNCIXX';render();
+  };
+  $('clear').onclick=function(){
+    $('msg').value='';$('key').value='';$('err').textContent='';ran=false;steps=[];stopPlay();
+    $('out').textContent='Hasil muncul di sini.';
+    $('steps').innerHTML='<tr><td colspan="7">Jalankan enkripsi atau dekripsi untuk melihat langkahnya.</td></tr>';
+    $('slider').disabled=true;$('stepinfo').textContent='Belum ada langkah.';clearTab();
+  };
+  $('copy').onclick=function(){
+    var t=$('out').textContent;if(!ran)return;
+    var b=$('copy');
+    function done(ok){b.textContent=ok?'Tersalin':'Gagal menyalin, blok teks lalu salin manual';setTimeout(function(){b.textContent='Salin hasil'},1600)}
+    try{navigator.clipboard.writeText(t).then(function(){done(true)},function(){done(false)})}catch(e){done(false)}
+  };
+  $('swap').onclick=function(){
+    if(!ran)return;
+    var res=$('out').textContent;
+    mode=mode==='enc'?'dec':'enc';
+    $('msg').value=res;setMode(mode);render();
+  };
+  $('slider').oninput=function(){stopPlay();showStep(+this.value-1)};
+  $('steps').onclick=function(e){
+    var tr=e.target.closest('tr');if(!tr||tr.dataset.i===undefined)return;
+    stopPlay();showStep(+tr.dataset.i);
+  };
+  function stopPlay(){if(timer){clearInterval(timer);timer=null}$('play').textContent='Putar'}
+  $('play').onclick=function(){
+    if(timer){stopPlay();return}
+    if(!steps.length)return;
+    var i=+$('slider').value-1;if(i>=steps.length-1)i=-1;
+    $('play').textContent='Jeda';
+    timer=setInterval(function(){
+      i++;if(i>=steps.length){stopPlay();return}
+      showStep(i);
+    },700);
+  };
+
+  /* Tema */
+  $('theme').onclick=function(){
+    var r=document.documentElement,dark=window.matchMedia('(prefers-color-scheme:dark)').matches;
+    var cur=r.getAttribute('data-theme')||(dark?'dark':'light');
+    r.setAttribute('data-theme',cur==='dark'?'light':'dark');
+  };
+
+  /* Uji otomatis */
+  (function tests(){
+    var cases=[
+      ['RAHASIA','KUNCIXX','BUUCAFX','Contoh proposal: RAHASIA + KUNCIXX'],
+      ['RAHASIA','K','BKRKCSK','Kunci lebih pendek dari pesan'],
+      ['HAI','KUNCIPANJANGSEKALI',null,'Kunci lebih panjang dari pesan'],
+      ['Halo, Dunia 123!','Sandi',null,'Spasi, angka, dan tanda baca dipertahankan']
+    ];
+    var ul=$('tests'),pass=0;
+    cases.forEach(function(c){
+      var e=vigenere(c[0],c[1],'enc'),d=vigenere(e.out,c[1],'dec');
+      var ok=d.out===c[0].toUpperCase()&&(c[2]===null||e.out===c[2]);
+      if(ok)pass++;
+      var li=document.createElement('li');
+      li.innerHTML='<span class="'+(ok?'ok':'bad')+'">'+(ok?'LULUS':'GAGAL')+'</span> '+c[3];
+      ul.appendChild(li);
+    });
+    var e1=vigenere('','K','enc').steps.length===0,li=document.createElement('li');
+    li.innerHTML='<span class="'+(e1?'ok':'bad')+'">'+(e1?'LULUS':'GAGAL')+'</span> Input kosong tidak menghasilkan langkah';
+    ul.appendChild(li);
+  })();
+})();
+</script>
+</body>
+</html>
